@@ -2,14 +2,27 @@
 using RabbitMQ.Client;
 using System.Text.Json;
 using System.Text;
+using PointProducer.API.Models;
+using Microsoft.Extensions.Options;
+using PointProducer.API.Configurations;
 
 namespace PointProducer.API.Services
 {
     public class PointPublisherService
     {
-        private readonly string _uri = "amqps://qoxzqsec:52Yw3Ax4e2B2E5IH4uGCv6yCea3xZZTc@collie.lmq.cloudamqp.com/qoxzqsec";
+        private readonly string _uri;
 
-        public async Task PublishPointChangeAsync(int pointId, double x, double y)
+        public PointPublisherService(IOptions<RabbitMQOptions> rabbitMQOptions)
+        {
+            _uri = rabbitMQOptions.Value.Uri;
+
+            if (string.IsNullOrEmpty(_uri))
+            {
+                throw new ArgumentNullException(nameof(_uri), "RabbitMQ URI is not read.");
+            }
+        }
+
+        public async Task PublishPointChangeAsync(Point[] points)
         {
             var factory = new ConnectionFactory();
             factory.Uri = new Uri(_uri);
@@ -23,13 +36,7 @@ namespace PointProducer.API.Services
                 durable: true
             );
 
-            var message = new
-            {
-                PointId = pointId,
-                X = x,
-                Y = y,
-                Timestamp = DateTime.UtcNow
-            };
+            var message = points;
 
             var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
 

@@ -8,22 +8,22 @@ namespace PointProducer.API.Controllers
     [ApiController]
     public class PointsController : ControllerBase
     {
-        private readonly Services.PointPublisherService _publisher;
+        private readonly PointDataService _dataService;
 
-        public PointsController(PointPublisherService pointPublisherService)
+        public PointsController(PointDataService dataService)
         {
-            _publisher = pointPublisherService;
+            _dataService = dataService;
         }
 
-        [HttpPost("update")]
-        public async Task<IActionResult> UpdatePointAsync([FromBody] PointUpdateDto dto)
+        [HttpGet]
+        public async Task<IActionResult> GetPoints()
         {
-            await _publisher.PublishPointChangeAsync(dto.PointId, dto.X, dto.Y);
-            return Ok(new { Status = "Sent", dto.PointId, dto.X, dto.Y });
+            var points = _dataService.GetAllPoints;
+            return Ok(points);
         }
 
     }
 
-    public record PointUpdateDto(int PointId, double X, double Y);
+    //public record PointUpdateDto(int PointId, double X, double Y);
 
 }

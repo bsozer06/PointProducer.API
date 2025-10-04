@@ -1,49 +1,68 @@
 ﻿
+using PointProducer.API.Models;
+using System;
+using Point = PointProducer.API.Models.Point;
+
 namespace PointProducer.API.Services
 {
     public class PointProducerService : IHostedService, IDisposable
     {
         private readonly ILogger<PointProducerService> _logger;
         private readonly PointPublisherService _pointPublisherService;
+        private readonly PointDataService _pointDataService;
         private Timer? _timer;
 
         public PointProducerService(
-            ILogger<PointProducerService> logger, 
-            PointPublisherService pointPublisherService)
+            ILogger<PointProducerService> logger,
+            PointPublisherService pointPublisherService,
+            PointDataService pointDataService)
         {
             _logger = logger;
             _pointPublisherService = pointPublisherService;
+            _pointDataService = pointDataService;
         }
 
-        // Uygulama başladığında bu metod çalışır
         public Task StartAsync(CancellationToken cancellationToken)
         {
             _logger.LogInformation("Point Producer Service Started.");
 
-            // Timer'ı başlatıyoruz. 5 saniye sonra ilk kez çalışacak ve her 5 saniyede bir tekrar edecek.
             _timer = new Timer(DoWork, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
 
             return Task.CompletedTask;
         }
 
-        // Timer tarafından çağrılan metod
         private void DoWork(object? state)
         {
+            var updated = new List<Point>();
+            var _points = this._pointDataService.GetAllPoints; 
             var random = new Random();
-            var pointId = random.Next(1, 101); // 1-100 arası rastgele PointId
-            var x = Math.Round(random.NextDouble() * 100, 2); // 0-100 arası rastgele X koordinatı
-            var y = Math.Round(random.NextDouble() * 100, 2); // 0-100 arası rastgele Y koordinatı
+            var updateCount = random.Next(1, 11);
 
+            _logger.LogInformation($"Updating {updateCount} random points.");
+
+            var shuffledPoints = _points.OrderBy(p => random.Next()).Take(updateCount).ToArray();
+
+            foreach (var point in shuffledPoints)
+            {
+                var newX = 26 + random.NextDouble() * 10; // 26-36
+                var newY = 36 + random.NextDouble() * 7;  // 36-43
+                point.Geometry.Coordinates[0] = newX;
+                point.Geometry.Coordinates[1] = newY;
+
+                _logger.LogInformation("Publishing a new point: PointId={PointId}, X={X}, Y={Y}", point.Id, newX, newY);
+            }
             try
             {
-                _logger.LogInformation("Publishing a new point: PointId={PointId}, X={X}, Y={Y}", pointId, x, y);
-                _pointPublisherService.PublishPointChangeAsync(pointId, x, y).GetAwaiter().GetResult();
+                _pointPublisherService.PublishPointChangeAsync(shuffledPoints).GetAwaiter().GetResult();
+                _pointDataService.UpdatePoints(shuffledPoints);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to publish point change message.");
             }
+
         }
+
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
